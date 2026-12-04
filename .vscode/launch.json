@@ -10,7 +10,17 @@
       "request": "launch",
       "mode": "auto",
       "program": "${fileDirname}",
-      "envFile": "${workspaceFolder}/.env"
+      "envFile": "${workspaceFolder}/.env",
+      "args": ["${input:example}"],
     }
+  ],
+  "inputs": [
+    {
+      "id": "example",
+      "type": "pickString",
+      "options": ["-ex", ""],
+      "default": "",
+      "description": "Select whether to use the example input or not"
+    },
   ]
 }

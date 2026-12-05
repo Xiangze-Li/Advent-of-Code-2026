@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,35 +41,43 @@ func main() {
 func work(input string) {
 	p1 := 0
 	for line := range strings.SplitSeq(input, "\n") {
-		p1 += oneLine(line)
+		p1 += oneLine([]byte(line))
 	}
 	utils.Output(p1)
 
 	huge := strings.ReplaceAll(input, "\n", "")
-	utils.Output(oneLine(huge))
+	utils.Output(oneLine([]byte(huge)))
 }
 
-func oneLine(line string) int {
-	l := len(line)
-	try := 1
+var mask = map[byte]byte{
+	'r': 0x1,
+	'o': 0x2,
+	'y': 0x4,
+	'g': 0x8,
+	'b': 0x10,
+	'v': 0x20,
+	'?': 0x40 - 1,
+}
+
+func oneLine(line []byte) int {
+	for i := range line {
+		line[i] = mask[line[i]]
+	}
+
 next_try:
-	for ; try <= l; try++ {
-		for s := range try {
-			i := s
-			for i < l && line[i] == '?' {
-				i += try
-			}
-			if i >= l {
-				continue
-			}
-			c := line[i]
-			for ; i < l; i += try {
-				if line[i] != '?' && line[i] != c {
+	for lenInst := 1; lenInst <= len(line); lenInst++ {
+		check := slices.Clone(line[:lenInst])
+
+		for i := 0; i < len(line); i += lenInst {
+			for j := 0; j < lenInst && i+j < len(line); j++ {
+				check[j] &= line[i+j]
+				if check[j] == 0 {
 					continue next_try
 				}
 			}
 		}
-		break
+
+		return lenInst
 	}
-	return try
+	panic("no valid length found")
 }

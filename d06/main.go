@@ -40,145 +40,118 @@ func main() {
 }
 
 func work(input string) {
-	conn := map[int]map[int]bool{}
+	conn := map[int][]int{}
 
 	for line := range strings.SplitSeq(input, "\n") {
 		parts := strings.SplitN(line, "-", 2)
 		left := utils.Must(strconv.Atoi(parts[0]))
 		for r := range strings.SplitSeq(parts[1], ",") {
 			right := utils.Must(strconv.Atoi(r))
-			if conn[left] == nil {
-				conn[left] = map[int]bool{}
+			idxR, findR := slices.BinarySearch(conn[left], right)
+			if !findR {
+				conn[left] = slices.Insert(conn[left], idxR, right)
 			}
-			conn[left][right] = true
-			if conn[right] == nil {
-				conn[right] = map[int]bool{}
+			idxL, findL := slices.BinarySearch(conn[right], left)
+			if !findL {
+				conn[right] = slices.Insert(conn[right], idxL, left)
 			}
-			conn[right][left] = true
 		}
 	}
 
-	corners := map[int]bool{}
-	edges := map[int]bool{}
+	corners := []int{}
+	edges := []int{}
 	for k, v := range conn {
 		if len(v) == 2 {
-			corners[k] = true
-			edges[k] = true
+			corners = append(corners, k)
+			edges = append(edges, k)
 		} else if len(v) == 3 {
-			edges[k] = true
+			edges = append(edges, k)
 		}
 	}
+	slices.Sort(corners)
+	slices.Sort(edges)
 
-	center := -1
+	graph := []int{corners[0], conn[corners[0]][0]}
+
 	{
-		q := [][2]int{}
-		vis := map[int][2]int{}
-		for k := range corners {
-			q = append(q, [2]int{k, 0})
-			vis[k] = [2]int{1, 0}
-		}
+		q := []int{graph[1]}
+
 		for len(q) > 0 {
-			cur, dist := q[0][0], q[0][1]
+			cur := q[0]
 			q = q[1:]
 
-			dist++
-
-			for neighbor := range conn[cur] {
-				if v, exist := vis[neighbor]; exist {
-					if dist < v[0] {
-						panic("Shorter path?")
-					} else if dist == v[0] {
-						v[1]++
-						vis[neighbor] = v
-						if v[1] == 4 {
-							if center != -1 {
-								panic("second center?")
-							}
-							center = neighbor
-						}
-					}
-
-					continue
-				}
-
-				vis[neighbor] = [2]int{dist, 1}
-				q = append(q, [2]int{neighbor, dist})
-			}
-		}
-	}
-	utils.Output(center)
-
-	{
-		edge := []int{}
-
-		{
-			q := []int{}
-			for k := range corners {
-				edge = append(edge, k)
-				for kk := range conn[k] {
-					edge = append(edge, kk)
-					q = append(q, kk)
-					break
-				}
+			if slices.Contains(corners, cur) {
 				break
 			}
 
-			for len(q) > 0 {
-				cur := q[0]
-				q = q[1:]
-
-				if _, ok := corners[cur]; ok {
-					break
+			for _, n := range conn[cur] {
+				if _, ok := slices.BinarySearch(edges, n); !ok {
+					continue
 				}
-
-				for n := range conn[cur] {
-					if _, ok := edges[n]; !ok {
-						continue
-					}
-					if slices.Contains(edge, n) {
-						continue
-					}
-					edge = append(edge, n)
-					q = append(q, n)
+				if slices.Contains(graph, n) {
+					continue
 				}
+				graph = append(graph, n)
+				q = append(q, n)
 			}
-		}
-
-		l := len(edge)
-
-		printEdge := func() {
-			for _, v := range edge {
-				switch v {
-				case 1, 2, 3:
-					fmt.Printf(">%4d<", v)
-				case center:
-					fmt.Printf("#%4d#", v)
-				case 2026:
-					fmt.Printf("(%4d)", v)
-				default:
-					fmt.Printf(" %4d ", v)
-				}
-			}
-			fmt.Println()
-		}
-
-		vis := map[int]bool{}
-		for _, v := range edge {
-			vis[v] = true
-		}
-
-		printEdge()
-		for range l - 1 {
-			for i, v := range edge {
-				for n := range conn[v] {
-					if vis[n] {
-						continue
-					}
-					vis[n] = true
-					edge[i] = n
-				}
-			}
-			printEdge()
 		}
 	}
+
+	l := len(graph)
+	graph = slices.Grow(graph, l*l)
+
+	vis := map[int]bool{}
+	for _, v := range graph {
+		vis[v] = true
+	}
+
+	anchor := [4][2]int{}
+
+	for y := range l - 1 {
+		for x := range l {
+			cur := graph[y*l+x]
+			for _, n := range conn[cur] {
+				if vis[n] {
+					continue
+				}
+				vis[n] = true
+				graph = append(graph, n)
+				switch n {
+				case 1, 2, 3:
+					anchor[n-1] = [2]int{x, y}
+				case 2026:
+					anchor[3] = [2]int{x, y}
+				}
+			}
+		}
+	}
+
+	mid := l / 2
+	utils.Output(graph[mid*l+mid])
+
+	// anchor[0] ~ anchor[2] are coordinates for 1,2,3; which maps to real coords (47,30), (29,59), (56,35)
+	// anchor[3] should output (41,37)
+	dx12 := anchor[1][0] - anchor[0][0]
+	dy12 := anchor[1][1] - anchor[0][1]
+	dx2026 := anchor[3][0] - anchor[0][0]
+	dy2026 := anchor[3][1] - anchor[0][1]
+
+	var x, y int
+	switch {
+	case dx12 == -18 || dx12 == 18:
+		if dy12 != -29 && dy12 != 29 {
+			panic(fmt.Sprintf("unexpected anchor 2 offset: %d,%d", dx12, dy12))
+		}
+		x = 47 + dx2026*(-18/dx12)
+		y = 30 + dy2026*(29/dy12)
+	case dx12 == -29 || dx12 == 29:
+		if dy12 != -18 && dy12 != 18 {
+			panic(fmt.Sprintf("unexpected anchor 2 offset: %d,%d", dx12, dy12))
+		}
+		x = 47 + dy2026*(-18/dy12)
+		y = 30 + dx2026*(29/dx12)
+	default:
+		panic(fmt.Sprintf("unexpected anchor 2 offset: %d,%d", dx12, dy12))
+	}
+	utils.Outputf("%d,%d", x, y)
 }

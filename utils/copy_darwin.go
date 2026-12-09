@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-func copy(s string) {
+func clipboard(s string) {
 	cmd := exec.Command("pbcopy")
 	cmd.Stdin = strings.NewReader(s)
 	if err := cmd.Run(); err != nil {

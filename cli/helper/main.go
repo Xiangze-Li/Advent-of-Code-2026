@@ -28,6 +28,9 @@ func dirname() string {
 
 func writeToFile(filename string, contents []byte) {
 	_ = utils.Must(0, os.MkdirAll(filepath.Dir(filename), os.ModePerm))
+	if _, err := os.Stat(filename); err == nil {
+		return
+	}
 	_ = utils.Must(0, os.WriteFile(filename, contents, os.FileMode(0644)))
 }
 
